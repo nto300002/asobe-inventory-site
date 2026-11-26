@@ -1,0 +1,1 @@
+ALTER TABLE `daily_inventory` ADD `purchase` integer;

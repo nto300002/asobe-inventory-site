@@ -1,0 +1,48 @@
+{
+  "version": "7",
+  "dialect": "sqlite",
+  "entries": [
+    {
+      "idx": 0,
+      "version": "6",
+      "when": 1791177069379,
+      "tag": "0000_slippery_monster_badoon",
+      "breakpoints": true
+    },
+    {
+      "idx": 1,
+      "version": "6",
+      "when": 1791179420470,
+      "tag": "0001_broken_green_goblin",
+      "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "6",
+      "when": 1791425701829,
+      "tag": "0002_stale_namorita",
+      "breakpoints": true
+    },
+    {
+      "idx": 3,
+      "version": "6",
+      "when": 1791765967886,
+      "tag": "0003_amusing_ultimates",
+      "breakpoints": true
+    },
+    {
+      "idx": 4,
+      "version": "6",
+      "when": 1791773376192,
+      "tag": "0004_brown_pet_avengers",
+      "breakpoints": true
+    },
+    {
+      "idx": 5,
+      "version": "6",
+      "when": 1792109260186,
+      "tag": "0005_closed_marvel_zombies",
+      "breakpoints": true
+    }
+  ]
+}
