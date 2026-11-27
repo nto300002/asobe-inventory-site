@@ -1,4 +1,6 @@
-# vinext-starter
+# asobe在庫管理（Sites版）
+
+現行Sitesソースとの照合結果は[ソースの由来](docs/source_provenance.md)を参照。
 
 A clean full-stack starter running on [vinext](https://github.com/cloudflare/vinext), with optional Cloudflare D1 and Drizzle support.
 
