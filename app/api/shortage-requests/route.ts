@@ -1,4 +1,6 @@
 import { env } from "cloudflare:workers";
+import { auditEntry, currentStaff } from '@/lib/staff-auth';
+import { validateWriteRequest } from '@/lib/write-request.mjs';
 
 export const dynamic = "force-dynamic";
 
@@ -15,6 +17,8 @@ const validDate = (date: unknown): date is string => typeof date === "string" &&
 type Entry = { itemId: number; supplier: string; applicationDate: string };
 
 export async function GET(request: Request) {
+  const access = await currentStaff('shortage-requests', 'GET');
+  if (access.response) return access.response;
   const date = new URL(request.url).searchParams.get("date");
   if (!validDate(date)) return error("在庫基準日が正しくありません。YYYY-MM-DD形式の実在する日付を選択してください。");
   try {
@@ -29,6 +33,10 @@ export async function GET(request: Request) {
 }
 
 export async function PUT(request: Request) {
+  const access = await currentStaff('shortage-requests', 'PUT');
+  if (access.response) return access.response;
+  const invalidRequest = validateWriteRequest(request);
+  if (invalidRequest) return invalidRequest;
   let date: string;
   let entries: Entry[];
   try {
@@ -56,12 +64,13 @@ export async function PUT(request: Request) {
     const existing = await db.prepare(`SELECT id FROM items WHERE id IN (${placeholders}) AND created_on <= ?`).bind(...entries.map(row => row.itemId), date).all();
     if (existing.results.length !== entries.length) return error("品目が見つかりません。画面を更新してください。", 404);
     const now = new Date().toISOString();
-    await db.batch(entries.map(row => db.prepare(`
+    await db.batch([...entries.map(row => db.prepare(`
       INSERT INTO shortage_requests (item_id, inventory_date, supplier, application_date, updated_at)
       VALUES (?, ?, ?, ?, ?)
       ON CONFLICT(item_id, inventory_date) DO UPDATE SET
         supplier = excluded.supplier, application_date = excluded.application_date, updated_at = excluded.updated_at
-    `).bind(row.itemId, date, row.supplier, row.applicationDate, now)));
+    `).bind(row.itemId, date, row.supplier, row.applicationDate, now)),
+      ...entries.map(row => auditEntry(db, access.staff!, 'shortage-request.edit', `item:${row.itemId}:${date}`))]);
     return Response.json({ ok: true, saved: entries.length });
   } catch (cause) {
     console.error("Shortage requests save failed", cause);

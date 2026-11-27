@@ -1,5 +1,6 @@
 export type BusinessType = "asobe" | "シルク";
 export const businessTypes: BusinessType[] = ["asobe", "シルク"];
+export const businessTypeLabel = (type: BusinessType) => type === "asobe" ? "asobe(野溝)" : "シルク(上土)";
 export type Category = "消耗品" | "プリント備品" | "WS素材" | "ボディ素材";
 export type CatalogItem = { name: string; category: Category | ""; businessType: BusinessType };
 

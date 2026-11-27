@@ -3,7 +3,7 @@ import "./globals.css";
 
 export const metadata: Metadata = {
   title: "asobe在庫管理",
-  description: "asobeとシルクの品目を日付・カテゴリ別に管理",
+  description: "asobe(野溝)とシルク(上土)の品目を日付・カテゴリ別に管理",
 };
 
 export default function RootLayout({
@@ -13,7 +13,7 @@ export default function RootLayout({
 }>) {
   return (
     <html lang="ja">
-      <body className="antialiased">{children}</body>
+      <body className="antialiased">{children}<script defer src="/idle-session.js" /></body>
     </html>
   );
 }

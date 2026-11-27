@@ -1,5 +1,6 @@
 import { headers } from "next/headers";
 import { redirect } from "next/navigation";
+import { hasActiveSession } from "@/lib/idle-session";
 
 export type ChatGPTUser = {
   userId: string;
@@ -19,6 +20,11 @@ const SIGN_OUT_PATH = "/signout-with-chatgpt";
 const CALLBACK_PATH = "/callback";
 
 export async function getChatGPTUser(): Promise<ChatGPTUser | null> {
+  const user = await getRawChatGPTUser();
+  return user && await hasActiveSession(user.userId) ? user : null;
+}
+
+export async function getRawChatGPTUser(): Promise<ChatGPTUser | null> {
   const requestHeaders = await headers();
   const userId = requestHeaders.get(USER_ID_HEADER);
   const email = requestHeaders.get(USER_EMAIL_HEADER);
@@ -45,7 +51,11 @@ export async function requireChatGPTUser(
   const user = await getChatGPTUser();
   if (user) return user;
 
-  redirect(chatGPTSignInPath(returnTo));
+  redirect(appSessionPath(returnTo));
+}
+
+export function appSessionPath(returnTo: string): string {
+  return `/session?return_to=${encodeURIComponent(safeRelativeReturnPath(returnTo))}`;
 }
 
 export function chatGPTSignInPath(returnTo: string): string {
@@ -54,11 +64,15 @@ export function chatGPTSignInPath(returnTo: string): string {
 }
 
 export function chatGPTSignOutPath(returnTo = "/"): string {
+  return `/session/logout?return_to=${encodeURIComponent(safeRelativeReturnPath(returnTo))}`;
+}
+
+export function sitesSignOutPath(returnTo = "/"): string {
   const safeReturnTo = safeRelativeReturnPath(returnTo);
   return `${SIGN_OUT_PATH}?return_to=${encodeURIComponent(safeReturnTo)}`;
 }
 
-function safeRelativeReturnPath(value: string): string {
+export function safeRelativeReturnPath(value: string): string {
   if (!value.startsWith("/") || value.startsWith("//")) return "/";
 
   let url: URL;
@@ -68,7 +82,7 @@ function safeRelativeReturnPath(value: string): string {
     return "/";
   }
   if (url.origin !== "https://app.local") return "/";
-  if (isReservedAuthPath(url.pathname)) return "/";
+  if (isReservedAuthPath(url.pathname) || url.pathname === "/session" || url.pathname.startsWith("/session/") || url.pathname.startsWith("/api/session/")) return "/";
 
   return `${url.pathname}${url.search}${url.hash}`;
 }

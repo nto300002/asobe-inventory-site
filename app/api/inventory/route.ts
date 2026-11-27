@@ -1,5 +1,7 @@
 import { env } from "cloudflare:workers";
 import { businessFor, categories, categoryFor, type BusinessType, type Category } from "../../inventory-catalog";
+import { auditEntry, currentStaff } from '@/lib/staff-auth';
+import { validateWriteRequest } from '@/lib/write-request.mjs';
 
 export const dynamic = "force-dynamic";
 
@@ -49,6 +51,8 @@ async function seedInitialInventory(db: D1Database) {
 }
 
 export async function GET(request: Request) {
+  const access = await currentStaff('inventory', 'GET');
+  if (access.response) return access.response;
   const date = new URL(request.url).searchParams.get("date") ?? "";
   if (!validDate(date)) return error("在庫の日付が正しくありません。YYYY-MM-DD形式の実在する日付を選択してください。");
   try {
@@ -89,6 +93,10 @@ export async function GET(request: Request) {
 }
 
 export async function POST(request: Request) {
+  const access = await currentStaff('inventory', 'POST');
+  if (access.response) return access.response;
+  const invalidRequest = validateWriteRequest(request);
+  if (invalidRequest) return invalidRequest;
   let body: Record<string, unknown>;
   try {
     const parsed: unknown = await request.json();
@@ -105,7 +113,7 @@ export async function POST(request: Request) {
   const amount = body.amount == null ? null : body.amount;
   if (typeof date !== "string" || !validDate(date)) return error("在庫の日付が正しくありません。YYYY-MM-DD形式の実在する日付を選択してください。");
   if (!name || name.length > 100) return error("品名を100文字以内で入力してください。");
-  if (!validBusinessType(businessType)) return error("業務種別をasobeまたはシルクから選択してください。");
+  if (!validBusinessType(businessType)) return error("業務種別をasobe(野溝)またはシルク(上土)から選択してください。");
   if (!validCategory(category)) return error("メインカテゴリを選択してください。");
   if (supplier.length > 100 || notes.length > 500 || !unit || unit.length > 12) return error("発注先は100文字以内、単位は必須・12文字以内、備考は500文字以内で入力してください。");
   if (!quantity(body.required) || !quantity(body.current)) return error("必要在庫と現在庫は、それぞれ0〜100,000,000の整数で入力してください。");
@@ -125,6 +133,7 @@ export async function POST(request: Request) {
           supplier = excluded.supplier, required = excluded.required, current = excluded.current,
           amount = excluded.amount, unit = excluded.unit, notes = excluded.notes, updated_at = excluded.updated_at
       `).bind(date, supplier, body.required, body.current, amount, unit, notes, now, name, businessType),
+      auditEntry(db, access.staff!, 'inventory.save', `${businessType}:${name}:${date}`),
     ]);
     return Response.json({ ok: true });
   } catch (cause) {
@@ -140,6 +149,10 @@ type EditedItem = {
 };
 
 export async function PUT(request: Request) {
+  const access = await currentStaff('inventory', 'PUT');
+  if (access.response) return access.response;
+  const invalidRequest = validateWriteRequest(request);
+  if (invalidRequest) return invalidRequest;
   let date: string;
   let entries: EditedItem[];
   try {
@@ -178,7 +191,7 @@ export async function PUT(request: Request) {
     // Renames to another edited item's current name would conflict with the unique name constraint.
     if (entries.some(entry => allItems.results.some(row => row.id !== entry.id && row.businessType === entry.businessType && row.name === entry.name))) return error("同じ業務種別の別品目で使われている品名は指定できません。");
     const now = new Date().toISOString();
-    await db.batch(entries.flatMap(row => [
+    await db.batch([...entries.flatMap(row => [
       db.prepare("UPDATE items SET name = ?, business_type = ?, category = ? WHERE id = ?").bind(row.name, row.businessType, row.category, row.id),
       db.prepare(`
         INSERT INTO daily_inventory (item_id, date, supplier, required, current, purchase, amount, unit, notes, updated_at)
@@ -188,7 +201,7 @@ export async function PUT(request: Request) {
           purchase = excluded.purchase, amount = excluded.amount, unit = excluded.unit,
           notes = excluded.notes, updated_at = excluded.updated_at
       `).bind(row.id, date, row.supplier, row.required, row.current, row.purchaseOverride, row.amount, row.unit, row.notes, now),
-    ]));
+    ]), ...entries.map(row => auditEntry(db, access.staff!, 'inventory.edit', `item:${row.id}:${date}`))]);
     return Response.json({ ok: true, saved: entries.length });
   } catch (cause) {
     console.error("Inventory bulk edit failed", cause);
@@ -197,6 +210,10 @@ export async function PUT(request: Request) {
 }
 
 export async function DELETE(request: Request) {
+  const access = await currentStaff('inventory', 'DELETE');
+  if (access.response) return access.response;
+  const invalidRequest = validateWriteRequest(request);
+  if (invalidRequest) return invalidRequest;
   let ids: number[];
   try {
     const parsed: unknown = await request.json();
@@ -215,6 +232,7 @@ export async function DELETE(request: Request) {
     const selected = await db.prepare(`SELECT id FROM items WHERE id IN (${placeholders})`).bind(...ids).all();
     if (selected.results.length !== ids.length) return error("選択した品目が見つかりません。画面を更新してください。", 404);
     await db.batch([
+      ...ids.map(id => auditEntry(db, access.staff!, 'inventory.delete', `item:${id}`)),
       db.prepare(`DELETE FROM shortage_requests WHERE item_id IN (${placeholders})`).bind(...ids),
       db.prepare(`DELETE FROM daily_inventory WHERE item_id IN (${placeholders})`).bind(...ids),
       db.prepare(`DELETE FROM items WHERE id IN (${placeholders})`).bind(...ids),
