@@ -16,8 +16,6 @@ export default function StaffManager({ currentUserId }: { currentUserId: string 
   const [tutorial, setTutorial] = useState(false);
   const [intro, setIntro] = useState(false);
   const [loaded, setLoaded] = useState(false);
-  const [exporting, setExporting] = useState(false);
-  const [checksum, setChecksum] = useState<{ filename: string; text: string } | null>(null);
   const closeTutorial = useCallback(() => { sessionStorage.removeItem('staff-permission-tutorial'); setTutorial(false); }, []);
   const load = useCallback(async () => {
     const [staffResponse, auditResponse] = await Promise.all([fetch('/api/staff', { cache: 'no-store' }), fetch('/api/audit', { cache: 'no-store' })]);
@@ -39,37 +37,8 @@ export default function StaffManager({ currentUserId }: { currentUserId: string 
     } catch (error) { setMessage(error instanceof Error ? error.message : '保存に失敗しました'); }
   };
   const editable = staff.find(row => row.userId !== currentUserId);
-  const download = (blob: Blob, filename: string) => {
-    const url = URL.createObjectURL(blob);
-    const link = document.createElement('a');
-    link.href = url;
-    link.download = filename;
-    document.body.appendChild(link);
-    link.click();
-    link.remove();
-    setTimeout(() => URL.revokeObjectURL(url), 60_000);
-  };
-  const exportAll = async () => {
-    setMessage(''); setChecksum(null); setExporting(true);
-    try {
-      const response = await fetch('/api/export', { cache: 'no-store' });
-      if (!response.ok) {
-        const detail = (await response.json().catch(() => null)) as { error?: string } | null;
-        throw new Error(detail?.error || `全件データを取得できませんでした（${response.status}）`);
-      }
-      const filename = /filename="([^"]+)"/.exec(response.headers.get('Content-Disposition') || '')?.[1] || 'asobe-inventory.zip';
-      const bytes = await response.arrayBuffer();
-      const hash = Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256', bytes)), byte => byte.toString(16).padStart(2, '0')).join('');
-      if (hash !== response.headers.get('X-Export-SHA256')) throw new Error('ZIP の照合値が一致しません');
-      download(new Blob([bytes], { type: 'application/zip' }), filename);
-      setChecksum({ filename: filename.replace(/\.zip$/, '.sha256'), text: `${hash}  ${filename}\n` });
-      setMessage('全件データとテーブル構造をダウンロードしました。続けて照合用ファイルも保存してください。');
-    } catch (error) { setMessage(error instanceof Error ? error.message : '取得に失敗しました'); }
-    finally { setExporting(false); }
-  };
   return <main className="access-page staff-page"><div className="staff-page-nav"><a className="staff-back-link" href="/" aria-label="在庫一覧へ戻る"><span aria-hidden="true">←</span> 在庫一覧へ戻る</a></div><div className="access-card staff-admin"><div className="staff-page-header"><button type="button" className="tutorial-start" onClick={() => setIntro(true)}>利用者の登録と権限変更について</button></div><h1>職員台帳</h1><p>職員は一度サインインして表示されたサイト利用者IDを管理者に伝えてください。権限変更は次のAPI要求から有効です。</p>
     {message && <p role="status">{message}</p>}
-    <section aria-labelledby="export-heading"><h2 id="export-heading">全件データのダウンロード</h2><p>在庫品目・日別在庫・不足申請の全レコードと、認証・監査テーブルを含む全テーブルの構造・件数を ZIP に保存します。認証・監査テーブルの値は含みません。</p><button type="button" disabled={exporting} onClick={() => void exportAll()}>{exporting ? '作成中…' : '全レコードとテーブル構造をダウンロード'}</button>{checksum && <button type="button" onClick={() => download(new Blob([checksum.text], { type: 'text/plain' }), checksum.filename)}>照合用 SHA-256 を保存</button>}</section>
     <form onSubmit={event => { event.preventDefault(); if (userId.trim()) void update({ userId: userId.trim(), role, active: true }).then(() => setUserId('')); }}>
       <label>サイト利用者ID <input data-tutorial="staff-registration" value={userId} onFocus={() => { if (tutorial && !editable) closeTutorial(); }} onChange={event => setUserId(event.target.value)} required maxLength={200} /></label>
       <label>権限 <select value={role} onChange={event => setRole(event.target.value as Staff['role'])}><option value="viewer">閲覧</option><option value="editor">編集</option><option value="admin">管理</option></select></label>

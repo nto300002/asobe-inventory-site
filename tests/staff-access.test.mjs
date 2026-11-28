@@ -23,7 +23,6 @@ test('every inventory and shortage method has an explicit role', () => {
   assert.equal(requiredRoleFor('shortage-requests', 'GET'), 'viewer');
   assert.equal(requiredRoleFor('shortage-requests', 'PUT'), 'editor');
   assert.equal(requiredRoleFor('audit', 'GET'), 'admin');
-  assert.equal(requiredRoleFor('export', 'GET'), 'admin');
 });
 
 test('anonymous, unregistered, and stopped users are denied before data access', async () => {
@@ -52,8 +51,6 @@ test('viewer, editor, and admin have exact read, write, delete permissions', asy
   assert.equal((await authorizeStaff(editor, db, requiredRoleFor('inventory', 'DELETE'))).status, 403);
   assert.equal((await authorizeStaff(admin, db, requiredRoleFor('inventory', 'DELETE'))).status, 200);
   assert.equal((await authorizeStaff(viewer, db, requiredRoleFor('audit', 'GET'))).status, 403);
-  assert.equal((await authorizeStaff(editor, db, requiredRoleFor('export', 'GET'))).status, 403);
-  assert.equal((await authorizeStaff(admin, db, requiredRoleFor('export', 'GET'))).status, 200);
 });
 
 test('two authorized staff use one shared inventory store', async () => {
