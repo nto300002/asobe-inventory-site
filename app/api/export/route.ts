@@ -10,7 +10,7 @@ const businessColumns = {
   daily_inventory: ['id', 'item_id', 'date', 'supplier', 'required', 'current', 'amount', 'purchase', 'unit', 'notes', 'updated_at'],
   shortage_requests: ['id', 'item_id', 'inventory_date', 'supplier', 'application_date', 'updated_at'],
 } as const;
-const excludedTables = ['app_sessions', 'audit_logs', 'staff_accounts'] as const;
+const excludedTables = ['app_sessions', 'audit_logs', 'oidc_auth_states', 'staff_accounts'] as const;
 const allTables = [...Object.keys(businessColumns), ...excludedTables].sort();
 type Row = Record<string, unknown>;
 
@@ -87,7 +87,7 @@ async function createArchive(staff: StaffIdentity) {
   const manifest = {
     formatVersion: 1,
     exportId: crypto.randomUUID(),
-    siteUrl: 'https://silk-screen-inventory.hherocl278.chatgpt.site',
+    siteUrl: env.APP_ORIGIN?.trim() || 'https://asobe-inventory-site.workers.dev',
     generatedAt: timestamp,
     policyVersion: 1,
     snapshotMethod: 'single D1 batch transaction',

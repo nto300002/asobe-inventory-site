@@ -36,13 +36,17 @@ async function PUTHandler(request: Request) {
   const displayName = typeof body.displayName === 'string' ? body.displayName.trim().slice(0, 100) : '';
   const now = new Date().toISOString();
   const db = env.DB!;
-  await db.batch([
+  const statements: D1PreparedStatement[] = [
     db.prepare(`INSERT INTO staff_accounts (user_id, email, display_name, role, active, created_at, updated_at)
       VALUES (?, ?, ?, ?, ?, ?, ?) ON CONFLICT(user_id) DO UPDATE SET
       role = excluded.role, active = excluded.active, updated_at = excluded.updated_at`)
       .bind(userId, email, displayName, role as StaffRole, active ? 1 : 0, now, now),
     auditEntry(db, access.staff!, 'staff.permission', `staff:${userId}:${role}:${active ? 'active' : 'stopped'}`),
-  ]);
+  ];
+  if (!active) {
+    statements.push(db.prepare('DELETE FROM app_sessions WHERE user_id = ?').bind(userId));
+  }
+  await db.batch(statements);
   return Response.json({ ok: true });
 }
 

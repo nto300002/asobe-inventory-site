@@ -1,6 +1,5 @@
-import { headers } from "next/headers";
 import { redirect } from "next/navigation";
-import { hasActiveSession } from "@/lib/idle-session";
+import { getActiveSession } from "@/lib/idle-session";
 
 export type ChatGPTUser = {
   userId: string;
@@ -9,46 +8,35 @@ export type ChatGPTUser = {
   fullName: string | null;
 };
 
-const USER_ID_HEADER = "oai-authenticated-user-id";
-const USER_EMAIL_HEADER = "oai-authenticated-user-email";
-const USER_FULL_NAME_HEADER = "oai-authenticated-user-full-name";
-const USER_FULL_NAME_ENCODING_HEADER =
-  "oai-authenticated-user-full-name-encoding";
-const PERCENT_ENCODED_UTF8 = "percent-encoded-utf-8";
-const SIGN_IN_PATH = "/signin-with-chatgpt";
-const SIGN_OUT_PATH = "/signout-with-chatgpt";
-const CALLBACK_PATH = "/callback";
+export type AuthenticatedUser = ChatGPTUser;
 
-export async function getChatGPTUser(): Promise<ChatGPTUser | null> {
-  const user = await getRawChatGPTUser();
-  return user && await hasActiveSession(user.userId) ? user : null;
+const SIGN_IN_PATH = "/auth/google";
+const SIGN_OUT_PATH = "/auth/logout";
+const LEGACY_RESERVED_PATHS = new Set([
+  "/signin-with-chatgpt",
+  "/signout-with-chatgpt",
+  "/callback",
+]);
+
+export async function getAuthenticatedUser(): Promise<AuthenticatedUser | null> {
+  const session = await getActiveSession();
+  if (!session) return null;
+  return {
+    userId: session.userId,
+    displayName: session.displayName,
+    email: session.email,
+    fullName: session.fullName,
+  };
 }
 
-export async function getRawChatGPTUser(): Promise<ChatGPTUser | null> {
-  const requestHeaders = await headers();
-  const userId = requestHeaders.get(USER_ID_HEADER);
-  const email = requestHeaders.get(USER_EMAIL_HEADER);
-  if (!userId || !email) return null;
-
-  const encodedFullName = requestHeaders.get(USER_FULL_NAME_HEADER);
-  const fullName =
-    encodedFullName &&
-    requestHeaders.get(USER_FULL_NAME_ENCODING_HEADER) === PERCENT_ENCODED_UTF8
-      ? safeDecodeURIComponent(encodedFullName)
-      : null;
-
-  return {
-    userId,
-    displayName: fullName ?? email,
-    email,
-    fullName,
-  };
+export async function getChatGPTUser(): Promise<ChatGPTUser | null> {
+  return getAuthenticatedUser();
 }
 
 export async function requireChatGPTUser(
   returnTo: string,
 ): Promise<ChatGPTUser> {
-  const user = await getChatGPTUser();
+  const user = await getAuthenticatedUser();
   if (user) return user;
 
   redirect(appSessionPath(returnTo));
@@ -58,18 +46,17 @@ export function appSessionPath(returnTo: string): string {
   return `/session?return_to=${encodeURIComponent(safeRelativeReturnPath(returnTo))}`;
 }
 
-export function chatGPTSignInPath(returnTo: string): string {
+export function googleSignInPath(returnTo: string): string {
   const safeReturnTo = safeRelativeReturnPath(returnTo);
   return `${SIGN_IN_PATH}?return_to=${encodeURIComponent(safeReturnTo)}`;
 }
 
-export function chatGPTSignOutPath(returnTo = "/"): string {
-  return `/session/logout?return_to=${encodeURIComponent(safeRelativeReturnPath(returnTo))}`;
+export function chatGPTSignInPath(returnTo: string): string {
+  return googleSignInPath(returnTo);
 }
 
-export function sitesSignOutPath(returnTo = "/"): string {
-  const safeReturnTo = safeRelativeReturnPath(returnTo);
-  return `${SIGN_OUT_PATH}?return_to=${encodeURIComponent(safeReturnTo)}`;
+export function chatGPTSignOutPath(returnTo = "/"): string {
+  return `${SIGN_OUT_PATH}?return_to=${encodeURIComponent(safeRelativeReturnPath(returnTo))}`;
 }
 
 export function safeRelativeReturnPath(value: string): string {
@@ -82,23 +69,18 @@ export function safeRelativeReturnPath(value: string): string {
     return "/";
   }
   if (url.origin !== "https://app.local") return "/";
-  if (isReservedAuthPath(url.pathname) || url.pathname === "/session" || url.pathname.startsWith("/session/") || url.pathname.startsWith("/api/session/")) return "/";
+  if (isReservedAuthPath(url.pathname)) return "/";
 
   return `${url.pathname}${url.search}${url.hash}`;
 }
 
 function isReservedAuthPath(pathname: string): boolean {
   return (
-    pathname === SIGN_IN_PATH ||
-    pathname === SIGN_OUT_PATH ||
-    pathname === CALLBACK_PATH
+    LEGACY_RESERVED_PATHS.has(pathname) ||
+    pathname === "/auth" ||
+    pathname.startsWith("/auth/") ||
+    pathname === "/session" ||
+    pathname.startsWith("/session/") ||
+    pathname.startsWith("/api/session/")
   );
-}
-
-function safeDecodeURIComponent(value: string): string | null {
-  try {
-    return decodeURIComponent(value);
-  } catch {
-    return null;
-  }
 }

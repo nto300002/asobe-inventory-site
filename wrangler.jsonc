@@ -1,0 +1,59 @@
+{
+  // 在庫管理アプリ専用の Cloudflare Workers 設定雛形
+  // 方針: 他アプリと Worker / URL / D1 / Google OAuth クライアント / Cookie を完全に分離する。
+  //
+  // 【重要】Secrets（秘密値・個人情報）はこのファイルの vars に記載しないこと。
+  // 以下のキーは Cloudflare Workers Secrets に暗号化登録する:
+  //   npx wrangler secret put GOOGLE_CLIENT_SECRET --config wrangler.jsonc
+  //   npx wrangler secret put INVENTORY_BOOTSTRAP_ADMIN_EMAIL --config wrangler.jsonc  # 初回管理者確定後に削除可
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "asobe-inventory-site",
+  "main": "./dist/server/index.js",
+  "no_bundle": true,
+  "rules": [
+    {
+      "type": "ESModule",
+      "globs": ["**/*.js", "**/*.mjs"]
+    }
+  ],
+  "compatibility_date": "2026-05-15",
+  "compatibility_flags": ["nodejs_compat"],
+  "observability": {
+    "enabled": true
+  },
+  "assets": {
+    "directory": "./dist/client"
+  },
+  "d1_databases": [
+    {
+      "binding": "DB",
+      "database_name": "asobe-inventory-db",
+      // 本番デプロイ前に `npx wrangler d1 create asobe-inventory-db` で発行した実 ID へ置換
+      // （Public リポジトリへ本番 ID を公開しない場合は CI やデプロイ時設定で差し込む）
+      "database_id": "00000000-0000-4000-8000-000000000000",
+      "migrations_dir": "drizzle"
+    }
+  ],
+  "vars": {
+    // 非秘密の設定値のみ記載（本番デプロイ前に実環境値へ置換）
+    // "APP_ORIGIN": "https://asobe-inventory-site.<your-subdomain>.workers.dev",
+    // "GOOGLE_CLIENT_ID": "<inventory-google-oauth-client-id>.apps.googleusercontent.com"
+  },
+  "env": {
+    "staging": {
+      "name": "asobe-inventory-site-staging",
+      "d1_databases": [
+        {
+          "binding": "DB",
+          "database_name": "asobe-inventory-db-staging",
+          "database_id": "00000000-0000-4000-8000-000000000000",
+          "migrations_dir": "drizzle"
+        }
+      ],
+      "vars": {
+        // "APP_ORIGIN": "https://asobe-inventory-site-staging.<your-subdomain>.workers.dev",
+        // "GOOGLE_CLIENT_ID": "<inventory-staging-google-oauth-client-id>.apps.googleusercontent.com"
+      }
+    }
+  }
+}

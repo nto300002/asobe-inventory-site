@@ -3,9 +3,19 @@ import { index, integer, sqliteTable, text, uniqueIndex } from "drizzle-orm/sqli
 export const appSessions = sqliteTable("app_sessions", {
   tokenHash: text("token_hash").primaryKey(),
   userId: text("user_id").notNull(),
+  email: text("email").notNull().default(""),
+  displayName: text("display_name").notNull().default(""),
   lastActivityMs: integer("last_activity_ms").notNull(),
   createdAtMs: integer("created_at_ms").notNull(),
 }, table => [index("app_sessions_user_id_idx").on(table.userId)]);
+
+export const oidcAuthStates = sqliteTable("oidc_auth_states", {
+  stateHash: text("state_hash").primaryKey(),
+  nonce: text("nonce").notNull(),
+  codeVerifier: text("code_verifier").notNull(),
+  returnTo: text("return_to").notNull(),
+  expiresAtMs: integer("expires_at_ms").notNull(),
+}, table => [index("oidc_auth_states_expires_idx").on(table.expiresAtMs)]);
 
 export const items = sqliteTable("items", {
   id: integer("id").primaryKey({ autoIncrement: true }),

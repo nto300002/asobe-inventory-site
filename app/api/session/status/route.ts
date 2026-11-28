@@ -1,9 +1,9 @@
-import { getRawChatGPTUser } from "@/app/chatgpt-auth";
 import { sessionExpiresAt } from "@/lib/idle-session";
 
+export const dynamic = "force-dynamic";
+
 export async function GET() {
-  const user = await getRawChatGPTUser();
-  const expiresAt = user ? await sessionExpiresAt(user.userId) : null;
+  const expiresAt = await sessionExpiresAt();
   if (expiresAt === null) {
     return Response.json({ error: "SESSION_EXPIRED" }, { status: 401, headers: { "Cache-Control": "no-store" } });
   }

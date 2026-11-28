@@ -1,0 +1,7 @@
+# ローカル Workers 検証用テンプレート
+# このファイルを `.dev.vars` にコピーして実値を設定する（`.dev.vars` は .gitignore 対象）
+APP_ORIGIN=http://127.0.0.1:8787
+GOOGLE_CLIENT_ID=your-inventory-client-id.apps.googleusercontent.com
+GOOGLE_CLIENT_SECRET=your-inventory-client-secret
+# 初回ログイン時に管理者が0人の場合のみ管理者として自動登録するメールアドレス（任意）
+INVENTORY_BOOTSTRAP_ADMIN_EMAIL=admin@example.com
